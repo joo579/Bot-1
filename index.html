@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bot d'Échecs</title>
+    <!-- CSS pour chessboard.js chargé depuis un CDN -->
+    <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css" integrity="sha384-q94+BZtLrkL1/ohfjR8c6L-A6qzNH9R2hBLwyoAfu3i/WCENIKz1f6QU9NuEOBFD" crossorigin="anonymous">
+
+    <!-- CSS interne -->
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+        }
+
+        #board {
+            width: 400px;
+            margin-bottom: 20px;
+        }
+
+        .info {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>Bot d'Échecs - Meilleurs Coups</h1>
+    <div id="board"></div>
+    <div class="info">
+        <p>Statut: <span id="status"></span></p>
+        <p>Meilleur coup suggéré: <span id="best-move"></span></p>
+    </div>
+    <button id="reset-button">Nouvelle Partie</button>
+
+    <!-- Bibliothèques JavaScript chargées depuis des CDN -->
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js" integrity="sha384-8Vi8VHwn3vjQ9eUHUxex3JSN/NFqUg3QbPyX8kWyb93+8AC/pPWTzj+nHtbC5bxD" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.2/chess.js"></script>
+
+    <!-- JavaScript interne -->
+    <script>
+        $(document).ready(function() {
+            var board = null;
+            var game = new Chess();
+            var $status = $('#status');
+            var $bestMove = $('#best-move');
+
+            function onDragStart(source, piece, position, orientation) {
+                // Ne pas permettre de bouger les pièces si la partie est terminée
+                if (game.game_over()) return false;
+
+                // Seulement permettre de bouger les pièces du joueur actuel
+                if ((game.turn() === 'w' && piece.search(/^b/) !== -1) ||
+                    (game.turn() === 'b' && piece.search(/^w/) !== -1)) {
+                    return false;
+                }
+            }
+
+            function onDrop(source, target) {
+                // Vérifier si le coup est valide
+                var move = game.move({
+                    from: source,
+                    to: target,
+                    promotion: 'q' // NOTE: promotion automatique en dame pour la simplicité
+                });
+
+                // Si le coup est illégal, on annule
+                if (move === null) return 'snapback';
+
+                updateStatus();
+                // Le bot joue après un court délai
+                window.setTimeout(makeBestMove, 250);
+            }
+
+            function onSnapEnd() {
+                board.position(game.fen());
+            }
+
+            function updateStatus() {
+                var status = '';
+                var moveColor = 'Blancs';
+                if (game.turn() === 'b') {
+                    moveColor = 'Noirs';
+                }
+
+                if (game.in_checkmate()) {
+                    status = 'Partie terminée, ' + moveColor + ' est en échec et mat.';
+                } else if (game.in_draw()) {
+                    status = 'Partie terminée, nulle.';
+                } else {
+                    status = 'Au tour des ' + moveColor;
+                    if (game.in_check()) {
+                        status += ', ' + moveColor + ' est en échec.';
+                    }
+                }
+                $status.html(status);
+            }
+
+            function makeBestMove() {
+                var bestMove = getBestMove(game);
+                $bestMove.html(bestMove.from + '-' + bestMove.to);
+                game.move(bestMove);
+                board.position(game.fen());
+                updateStatus();
+            }
+
+            function getBestMove(game) {
+                var newGameMoves = game.moves({ verbose: true });
+                // Algorithme simple : retourne un coup aléatoire parmi les coups possibles
+                return newGameMoves[Math.floor(Math.random() * newGameMoves.length)];
+            }
+
+            var config = {
+                draggable: true,
+                position: 'start',
+                onDragStart: onDragStart,
+                onDrop: onDrop,
+                onSnapEnd: onSnapEnd
+            };
+            board = Chessboard('board', config);
+
+            $('#reset-button').on('click', function() {
+                game.reset();
+                board.start();
+                updateStatus();
+                $bestMove.html('');
+            });
+
+            updateStatus();
+        });
+    </script>
+</body>
+</html>
